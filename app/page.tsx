@@ -7,7 +7,7 @@ import {
   Mail, MapPin, Send, Linkedin, Twitter, Star, GitFork,
   Menu, X, ArrowUpRight, Code2, Sparkles, Globe, Cpu,
   Search, BookOpen, Languages, Copy, Check, ArrowUp,
-  ShieldCheck, Layers, FileText, Feather
+  ShieldCheck, Layers, FileText, Feather, Bot, Target
 } from 'lucide-react';
 import GitHubActivity from '@/components/GitHubActivity';
 
@@ -77,6 +77,7 @@ const useScrambleText = (text: string, speed = 45) => {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&";
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let iterations = 0;
     const interval = setInterval(() => {
       setDisplayText(
@@ -100,7 +101,12 @@ const useScrambleText = (text: string, speed = 45) => {
 
 const DecryptedText = ({ text, className }: { text: string; className?: string }) => {
   const displayText = useScrambleText(text);
-  return <span className={className}>{displayText}</span>;
+  return (
+    <span className={className}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">{displayText}</span>
+    </span>
+  );
 };
 
 const useCountUp = (end: number, duration = 1500, start = false) => {
@@ -247,7 +253,8 @@ const ParticleField = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let animationFrameId = 0;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mouse = { x: -1000, y: -1000 };
 
     const resize = () => {
@@ -294,7 +301,7 @@ const ParticleField = () => {
         }
       });
 
-      animationFrameId = requestAnimationFrame(animate);
+      if (!reduceMotion) animationFrameId = requestAnimationFrame(animate);
     };
     animate();
 
@@ -305,7 +312,7 @@ const ParticleField = () => {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="absolute inset-0 z-0 opacity-70" />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 z-0 opacity-70" />;
 };
 
 // ============================================================
@@ -405,6 +412,23 @@ const ProjectCard = ({ project, index, onSelect }: { project: Project; index: nu
 );
 
 const ProjectModal = ({ project, onClose }: { project: Project | null; onClose: () => void }) => {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!project) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus?.();
+    };
+  }, [project, onClose]);
+
   if (!project) return null;
   return (
     <AnimatePresence>
@@ -416,16 +440,21 @@ const ProjectModal = ({ project, onClose }: { project: Project | null; onClose: 
         onClick={onClose}
       >
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="project-modal-title"
           initial={{ scale: 0.95, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.95, opacity: 0 }}
           onClick={(e) => e.stopPropagation()}
-          className="bg-slate-900 border border-cyan-500/40 rounded-lg max-w-2xl w-full p-6 sm:p-8 relative shadow-2xl overflow-hidden font-mono text-slate-200"
+          className="bg-slate-900 border border-cyan-500/40 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 relative shadow-2xl font-mono text-slate-200"
         >
           <CornerBrackets />
           <button
+            ref={closeRef}
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors cursor-pointer"
+            aria-label="Close project details"
+            className="absolute top-4 right-4 p-2.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -437,7 +466,7 @@ const ProjectModal = ({ project, onClose }: { project: Project | null; onClose: 
             <span className="text-xs text-cyan-500 uppercase tracking-widest">{project.metric}</span>
           </div>
 
-          <h3 className="text-2xl sm:text-3xl font-bold text-white mb-4">{project.title}</h3>
+          <h3 id="project-modal-title" className="text-2xl sm:text-3xl font-bold text-white mb-4 pr-10">{project.title}</h3>
 
           <p className="text-slate-300 text-sm leading-relaxed mb-6">
             {project.longDesc || project.desc}
@@ -602,7 +631,7 @@ const InteractiveTerminal = ({ onToast }: { onToast: (msg: string) => void }) =>
             key={cmd}
             type="button"
             onClick={() => handleCommand(cmd)}
-            className="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 hover:bg-cyan-500 hover:text-black transition-colors shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 rounded bg-slate-800 text-cyan-300 hover:bg-cyan-500 hover:text-black transition-colors shrink-0 cursor-pointer"
           >
             {cmd}
           </button>
@@ -620,12 +649,15 @@ const InteractiveTerminal = ({ onToast }: { onToast: (msg: string) => void }) =>
         <span className="text-emerald-500 mr-2 font-bold">➜</span>
         <input
           type="text"
+          aria-label="Terminal command"
+          autoComplete="off"
+          spellCheck={false}
           value={inputVal}
           onChange={(e) => setInputVal(e.target.value)}
           placeholder="Type command ('help', 'projects', 'skills', 'books', 'resume')..."
-          className="w-full bg-transparent text-white focus:outline-none font-mono text-sm placeholder:text-slate-600"
+          className="w-full bg-transparent text-white focus:outline-none font-mono text-sm placeholder:text-slate-500"
         />
-        <button type="submit" className="text-slate-500 hover:text-cyan-400 cursor-pointer">
+        <button type="submit" aria-label="Run command" className="p-2 text-slate-400 hover:text-cyan-400 cursor-pointer">
           <ChevronRight size={16} />
         </button>
       </form>
@@ -671,7 +703,7 @@ const TechMarquee = ({ items, reverse = false }: { items: string[]; reverse?: bo
           key={`${tech}-${i}`}
           className="px-6 py-3 rounded-full bg-slate-900/60 border border-cyan-500/20 text-cyan-300 font-mono text-sm whitespace-nowrap backdrop-blur-md hover:bg-cyan-500/10 hover:border-cyan-400/50 hover:scale-105 transition-all duration-300 shadow-[0_0_15px_rgba(6,182,212,0.05)] flex items-center gap-2.5"
         >
-          <div className="w-2 h-2 bg-cyan-500 rounded-full animate-pulse" />
+          <div className="w-1.5 h-1.5 bg-cyan-500 rounded-full" aria-hidden="true" />
           {tech}
         </div>
       ))}
@@ -934,7 +966,7 @@ const StatCard = ({ stat, start }: { stat: Stat; start: boolean }) => {
         {count}
         <span className="text-cyan-500 text-sm">{stat.suffix}</span>
       </div>
-      <div className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">{stat.label}</div>
+      <div className="text-[11px] text-slate-400 uppercase tracking-widest mt-1">{stat.label}</div>
     </div>
   );
 };
@@ -949,6 +981,8 @@ const Toast = ({ message }: { message: string | null }) => (
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
+        role="status"
+        aria-live="polite"
         className="fixed bottom-6 right-6 z-[120] bg-slate-900 border border-cyan-500 text-cyan-300 font-mono text-xs px-4 py-3 rounded shadow-xl flex items-center gap-2"
       >
         <Check size={14} className="text-emerald-400" />
@@ -1028,6 +1062,8 @@ export default function Home() {
 
   const stackRow1 = ["TypeScript", "Rust", "Python", "Solidity", "Next.js", "React", "Tailwind CSS"];
   const stackRow2 = ["Solana", "Anchor", "Gemini AI", "TLA+", "Node.js", "Appwrite", "Codex", "MCP"];
+
+  const closeProject = useCallback(() => setSelectedProject(null), []);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -1114,9 +1150,10 @@ export default function Home() {
 
       <Toast message={toastMsg} />
       <ScrollToTopButton />
-      <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />
+      <ProjectModal project={selectedProject} onClose={closeProject} />
 
       <div className="min-h-screen bg-[#050505] text-slate-200 font-sans selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden relative">
+        <a href="#about" className="skip-link">Skip to content</a>
         <Scanlines />
 
         <div className="fixed top-0 left-0 p-4 z-40 font-mono text-[10px] text-cyan-500/40 pointer-events-none hidden md:block">
@@ -1160,12 +1197,11 @@ export default function Home() {
                 onClick={(e) => { e.preventDefault(); scrollTo('#contact'); }}
                 className="px-4 py-1.5 rounded bg-cyan-500 text-black text-xs font-mono font-bold hover:bg-cyan-400 transition-all flex items-center gap-2 cursor-pointer"
               >
-                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                 Hire Me
               </a>
             </div>
 
-            <button className="md:hidden text-white cursor-pointer" onClick={() => setMenuOpen((v) => !v)} aria-label="Toggle menu">
+            <button className="md:hidden text-white cursor-pointer p-2.5 -mr-2.5" onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
               {menuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
@@ -1220,15 +1256,14 @@ export default function Home() {
               {/* Left Column: Text & CTAs */}
               <div className="flex flex-col items-center lg:items-start text-center lg:text-left flex-1">
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-                  <div className="px-4 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/5 text-cyan-400 text-xs font-mono uppercase tracking-widest flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                    Available for Hire & Enterprise Software Engineering
+                  <div className="px-4 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/5 text-cyan-300 text-xs font-mono uppercase tracking-widest">
+                    Available for hire · Enterprise software engineering
                   </div>
                 </motion.div>
 
                 <h1 className="text-4xl sm:text-6xl md:text-7xl font-bold tracking-tighter mb-4 leading-[0.98]">
                   <DecryptedText text="AMAAN AHMAD" className="text-white block" />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 block mt-2 text-2xl sm:text-3xl md:text-4xl">
+                  <span className="text-cyan-400 block mt-3 text-xl sm:text-3xl md:text-4xl leading-tight tracking-tight">
                     {PROFILE.role}
                   </span>
                 </h1>
@@ -1244,17 +1279,16 @@ export default function Home() {
                 <div className="w-full max-w-2xl mb-8 p-3.5 rounded-lg bg-slate-900/80 border border-cyan-500/30 font-mono text-xs text-slate-300 shadow-xl relative overflow-hidden text-left">
                   <CornerBrackets />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-800 pb-2 mb-2">
-                    <span className="text-cyan-400 font-bold uppercase tracking-wider text-[11px] flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                    <span className="text-cyan-400 font-bold uppercase tracking-wider text-[11px]">
                       CORE ANCHOR: AI-Native Web & Mobile App Development
                     </span>
                     <span className="text-[10px] text-slate-400 uppercase tracking-widest bg-slate-800 px-2 py-0.5 rounded">Founder @ CIT India</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-300 pt-1">
-                    <div className="flex items-center gap-1.5"><span className="text-cyan-400">🤖</span> AI Agent Tooling</div>
-                    <div className="flex items-center gap-1.5"><span className="text-cyan-400">⚡</span> Solana Protocols</div>
-                    <div className="flex items-center gap-1.5"><span className="text-cyan-400">🗣️</span> Multilingual AI</div>
-                    <div className="flex items-center gap-1.5"><span className="text-cyan-400">📚</span> Kindle Author</div>
+                    <div className="flex items-center gap-1.5"><Bot size={13} className="text-cyan-400 shrink-0" aria-hidden="true" /> AI Agent Tooling</div>
+                    <div className="flex items-center gap-1.5"><Zap size={13} className="text-cyan-400 shrink-0" aria-hidden="true" /> Solana Protocols</div>
+                    <div className="flex items-center gap-1.5"><Languages size={13} className="text-cyan-400 shrink-0" aria-hidden="true" /> Multilingual AI</div>
+                    <div className="flex items-center gap-1.5"><BookOpen size={13} className="text-cyan-400 shrink-0" aria-hidden="true" /> Kindle Author</div>
                   </div>
                 </div>
 
@@ -1320,10 +1354,7 @@ export default function Home() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent pointer-events-none" />
                   
                   <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[10px] font-mono bg-slate-950/85 backdrop-blur-md px-3 py-1.5 rounded border border-cyan-500/30 text-cyan-300">
-                    <span className="flex items-center gap-1.5 font-bold">
-                      <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                      FOUNDER @ CIT INDIA
-                    </span>
+                    <span className="font-bold">FOUNDER @ CIT INDIA</span>
                     <span className="text-slate-400">NEW DELHI, IN</span>
                   </div>
                 </div>
@@ -1337,7 +1368,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="absolute bottom-6 left-0 w-full px-6 hidden lg:flex justify-between text-[10px] font-mono text-slate-600 uppercase tracking-widest">
+          <div className="absolute bottom-6 left-0 w-full px-6 hidden lg:flex justify-between text-[11px] font-mono text-slate-400 uppercase tracking-widest">
             <span>Repos: {gh?.repos ?? 74}+ (167★ Top)</span>
             <span>Community: 450K+</span>
             <span>Focus: AI Agents · Solana · Tooling · Translation</span>
@@ -1373,17 +1404,17 @@ export default function Home() {
                   </div>
                   <div className="space-y-2 text-slate-300">
                     <div className="flex items-start gap-2 bg-cyan-500/10 p-2.5 rounded border border-cyan-500/30">
-                      <span className="text-cyan-400 shrink-0 mt-0.5 font-bold">🎯</span>
+                      <Target size={16} className="text-cyan-400 shrink-0 mt-0.5" aria-hidden="true" />
                       <div>
                         <strong className="text-white font-mono uppercase text-[11px] tracking-wider block text-cyan-300">Primary Anchor — Full-Stack & Mobile Development:</strong>
                         <p className="text-[11px] text-slate-300 leading-snug">Custom web apps, mobile solutions, cloud platforms, and agency leadership @ CIT India.</p>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-300 pt-1">
-                      <div className="flex items-center gap-2"><span className="text-cyan-400">🤖</span> <strong>AI Agents:</strong> Antigravity, Kiro, Codex, MCP</div>
-                      <div className="flex items-center gap-2"><span className="text-cyan-400">⚡</span> <strong>Solana Web3:</strong> Protocols & TLA+ Verification</div>
-                      <div className="flex items-center gap-2"><span className="text-cyan-400">🗣️</span> <strong>Multilingual AI:</strong> Data Annotation & RLHF</div>
-                      <div className="flex items-center gap-2"><span className="text-cyan-400">📚</span> <strong>Authoring:</strong> Amazon eBooks & Articles</div>
+                      <div className="flex items-center gap-2"><Bot size={14} className="text-cyan-400 shrink-0" aria-hidden="true" /> <span><strong>AI Agents:</strong> Antigravity, Kiro, Codex, MCP</span></div>
+                      <div className="flex items-center gap-2"><Zap size={14} className="text-cyan-400 shrink-0" aria-hidden="true" /> <span><strong>Solana Web3:</strong> Protocols & TLA+ Verification</span></div>
+                      <div className="flex items-center gap-2"><Languages size={14} className="text-cyan-400 shrink-0" aria-hidden="true" /> <span><strong>Multilingual AI:</strong> Data Annotation & RLHF</span></div>
+                      <div className="flex items-center gap-2"><BookOpen size={14} className="text-cyan-400 shrink-0" aria-hidden="true" /> <span><strong>Authoring:</strong> Amazon eBooks & Articles</span></div>
                     </div>
                   </div>
                 </div>
@@ -1418,6 +1449,8 @@ export default function Home() {
                     return (
                       <button
                         key={key}
+                        type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setCategory(key)}
                         className={`relative px-4 py-2.5 rounded-lg transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer border ${
                           isSelected
@@ -1440,9 +1473,10 @@ export default function Home() {
             {/* Search bar & statistics */}
             <div className="mb-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-900/40 p-4 border border-slate-800 rounded-md">
               <div className="relative w-full sm:w-80">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-4 h-4" />
                 <input
-                  type="text"
+                  type="search"
+                  aria-label="Filter projects by tech or keyword"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter by tech or keyword (e.g. Solana, MCP, Kiro)..."
@@ -1451,7 +1485,7 @@ export default function Home() {
               </div>
 
               <div className="flex items-center gap-4 text-xs font-mono text-slate-400 w-full sm:w-auto justify-between">
-                <span>Showing {filteredProjects.length} of {rawProjects.length} entries</span>
+                <span role="status" aria-live="polite">Showing {filteredProjects.length} of {rawProjects.length} entries</span>
                 <MagneticButton variant="outline" className="text-[11px] py-1.5 px-3" onClick={() => window.open(`${PROFILE.links.github}?tab=repositories`, '_blank')}>
                   <Code2 size={13} /> View All Repos
                 </MagneticButton>
@@ -1459,6 +1493,18 @@ export default function Home() {
             </div>
 
             {/* Grid */}
+            {filteredProjects.length === 0 && (
+              <div className="border border-dashed border-slate-700 rounded-md p-10 text-center font-mono text-sm text-slate-400">
+                <p className="mb-4">No projects match &ldquo;{searchQuery}&rdquo; in this category.</p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="px-4 py-2 rounded border border-cyan-500/50 text-cyan-300 hover:bg-cyan-500 hover:text-black transition-colors cursor-pointer"
+                >
+                  Clear filter
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <AnimatePresence mode="popLayout">
                 {filteredProjects.map((p, i) => (
@@ -1631,7 +1677,7 @@ export default function Home() {
         <section id="stack" className="py-24 md:py-32 bg-[#080808] relative overflow-hidden border-b border-white/5">
           <div className="container mx-auto px-6 text-center relative z-10 mb-12">
             <h4 className="text-cyan-500 font-mono text-xs uppercase tracking-widest mb-4">/ Technical Arsenal</h4>
-            <h2 className="text-3xl md:text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-500">
+            <h2 className="text-3xl md:text-6xl font-bold text-white">
               High-Velocity Technology Stack
             </h2>
           </div>
@@ -1670,8 +1716,9 @@ export default function Home() {
                           navigator.clipboard.writeText(PROFILE.email);
                           showToast("Email address copied to clipboard!");
                         }}
-                        title="Copy Email"
-                        className="p-1 text-slate-500 hover:text-cyan-300 transition-colors cursor-pointer"
+                        title="Copy email"
+                        aria-label="Copy email address"
+                        className="p-2 text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
                       >
                         <Copy size={14} />
                       </button>
@@ -1722,16 +1769,18 @@ export default function Home() {
                 <CornerBrackets />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-xs font-mono text-cyan-500 uppercase">/ Name</label>
+                    <label htmlFor="contact-name" className="text-xs font-mono text-cyan-400 uppercase">Name</label>
                     <input
+                      id="contact-name" autoComplete="name"
                       type="text" placeholder="Your name" value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       className="w-full bg-slate-950 border border-slate-800 p-3 text-sm text-white rounded focus:border-cyan-500 focus:outline-none transition-colors"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-mono text-cyan-500 uppercase">/ Email</label>
+                    <label htmlFor="contact-email" className="text-xs font-mono text-cyan-400 uppercase">Email</label>
                     <input
+                      id="contact-email" autoComplete="email"
                       type="email" placeholder="you@email.com" value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full bg-slate-950 border border-slate-800 p-3 text-sm text-white rounded focus:border-cyan-500 focus:outline-none transition-colors"
@@ -1739,9 +1788,9 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-mono text-cyan-500 uppercase">/ Message</label>
+                  <label htmlFor="contact-message" className="text-xs font-mono text-cyan-400 uppercase">Message</label>
                   <textarea
-                    rows={4} placeholder="Describe your project, software need, or translation request..." value={formData.message}
+                    id="contact-message" rows={4} placeholder="Describe your project, software need, or translation request..." value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 p-3 text-sm text-white rounded focus:border-cyan-500 focus:outline-none transition-colors resize-none"
                   />
@@ -1749,6 +1798,11 @@ export default function Home() {
                 <MagneticButton
                   className="w-full flex justify-center items-center gap-2 cursor-pointer"
                   onClick={() => {
+                    if (!formData.message.trim()) {
+                      showToast("Add a short message first. Your details are kept.");
+                      document.getElementById('contact-message')?.focus();
+                      return;
+                    }
                     const subject = encodeURIComponent(`Inquiry from ${formData.name || 'Portfolio Visitor'}`);
                     const body = encodeURIComponent(`Hi Amaan,\n\n${formData.message}\n\n---\nFrom: ${formData.name}\nEmail: ${formData.email}`);
                     window.open(`mailto:${PROFILE.email}?subject=${subject}&body=${body}`, '_blank');
@@ -1763,7 +1817,7 @@ export default function Home() {
         </section>
 
         {/* FOOTER */}
-        <footer className="py-10 border-t border-white/5 bg-[#050505] font-mono text-xs text-slate-500">
+        <footer className="py-10 border-t border-white/5 bg-[#050505] font-mono text-xs text-slate-400">
           <div className="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4">
             <div>
               &copy; {new Date().getFullYear()} {PROFILE.name} ·{' '}
