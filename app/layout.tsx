@@ -7,7 +7,7 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mon
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://amaan.cit.org.in"),
-  title: "Amaan Ahmad | AI-Native Full-Stack Engineer & Founder @ CIT India",
+  title: "Amaan Ahmad | Full-Stack & AI Engineer, Founder of CIT India",
   description:
     "Portfolio of Amaan Ahmad — AI-Native Full-Stack Engineer & Founder @ CIT India. Building custom web & mobile applications to drive digital growth, backed by specialized depth in AI agents, Solana protocols, and digital solutions.",
   keywords: [
@@ -38,8 +38,8 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: "Amaan Ahmad | AI-Native Full-Stack Engineer & Founder @ CIT India",
-    description: "Founder @ CIT India. Building high-performance Web & Mobile Applications to drive digital growth, backed by specialized depth in autonomous AI agents, Solana protocols, and digital solutions.",
+    title: "Amaan Ahmad | Full-Stack & AI Engineer, Founder of CIT India",
+    description: "Full-stack and AI engineer and founder of CIT India. I build web and mobile apps, open-source tooling for AI coding agents, and Solana projects.",
     url: "https://amaan.cit.org.in",
     siteName: "Amaan Ahmad Portfolio",
     type: "profile",
@@ -54,8 +54,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Amaan Ahmad | AI-Native Full-Stack Engineer & Founder @ CIT India",
-    description: "Founder @ CIT India. Building high-performance Web & Mobile Applications to drive digital growth, backed by specialized depth in autonomous AI agents, Solana protocols, and digital solutions.",
+    title: "Amaan Ahmad | Full-Stack & AI Engineer, Founder of CIT India",
+    description: "Full-stack and AI engineer and founder of CIT India. I build web and mobile apps, open-source tooling for AI coding agents, and Solana projects.",
     creator: "@i_amaanahmad",
     images: ["/amaan-photo.jpg"],
   },
@@ -117,7 +117,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased bg-[#050505] text-slate-200`}>
+      <body className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased bg-paper text-slate-200`}>
         {children}
       </body>
     </html>

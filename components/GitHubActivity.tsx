@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useGithubStats } from "@/lib/useGithubStats";
 import { GitCommit, Star, GitFork, TrendingUp, Calendar, Code2, ExternalLink, Activity } from "lucide-react";
 
 interface GitHubEvent {
@@ -47,37 +48,20 @@ export default function GitHubActivity() {
   const [events, setEvents] = useState<GitHubEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [languages, setLanguages] = useState<LanguageStat[]>([]);
-  const [stats, setStats] = useState({
-    repos: 74,
-    followers: 23,
-    totalStars: 220,
-    commitsCount: 0,
-  });
+  const [commitsCount, setCommitsCount] = useState(0);
+  const { stats: shared } = useGithubStats();
 
   useEffect(() => {
     let cancelled = false;
 
     async function fetchGitHubData() {
       try {
-        // Fetch User Info
-        const userRes = await fetch("https://api.github.com/users/iamaanahmad");
-        if (userRes.ok) {
-          const userData = await userRes.json();
-          if (!cancelled) {
-            setStats((prev) => ({
-              ...prev,
-              repos: userData.public_repos ?? prev.repos,
-              followers: userData.followers ?? prev.followers,
-            }));
-          }
-        }
-
-        // Fetch Repos for Stars and Languages
+        // Languages (repos, first 100)
         const reposRes = await fetch("https://api.github.com/users/iamaanahmad/repos?per_page=100&sort=updated");
         if (reposRes.ok) {
           const reposData = await reposRes.json();
           if (Array.isArray(reposData)) {
-            const calculatedStars = reposData.reduce((sum: number, r: { stargazers_count?: number }) => sum + (r.stargazers_count || 0), 0);
+
             
             // Calculate language distribution
             const langMap: Record<string, number> = {};
@@ -100,7 +84,7 @@ export default function GitHubActivity() {
 
             if (!cancelled) {
               setLanguages(sortedLangs);
-              setStats((prev) => ({ ...prev, totalStars: Math.max(calculatedStars, 220) }));
+
             }
           }
         }
@@ -112,7 +96,7 @@ export default function GitHubActivity() {
           if (Array.isArray(eventsData) && !cancelled) {
             setEvents(eventsData);
             const pushEvents = eventsData.filter((e) => e.type === "PushEvent");
-            setStats((prev) => ({ ...prev, commitsCount: pushEvents.length }));
+            setCommitsCount(pushEvents.length);
           }
         }
       } catch (err) {
@@ -156,30 +140,30 @@ export default function GitHubActivity() {
   };
 
   return (
-    <section id="github-stats" className="py-24 md:py-32 bg-[#050505] border-b border-white/5 relative">
+    <section id="github-stats" className="py-24 md:py-32 bg-paper border-b border-white/5 relative">
       <div className="container mx-auto px-6">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 mb-4 border border-cyan-500/30 rounded-full bg-cyan-500/5 text-cyan-400 text-xs font-mono uppercase tracking-widest">
-            <Activity size={14} className="animate-pulse" /> Live GitHub Intelligence
+            <Activity size={14} /> GitHub Activity
           </div>
           <h2 className="text-3xl md:text-5xl font-bold mb-4">Open-Source Activity & Stats</h2>
           <p className="text-slate-400 text-base md:text-lg">
-            Real-time telemetry, contribution chart, language breakdown, and live event stream from <strong className="text-white">@iamaanahmad</strong>.
+            Contribution calendar, language mix and recent public activity from <strong className="text-white">@iamaanahmad</strong>.
           </p>
         </div>
 
         {/* Overview Stats Bar */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
           {[
-            { label: "Public Repositories", value: `${stats.repos}+`, icon: <Code2 size={20} className="text-cyan-400" /> },
-            { label: "Total Starred Repos", value: `${stats.totalStars}★`, icon: <Star size={20} className="text-yellow-400" /> },
-            { label: "GitHub Followers", value: `${stats.followers}`, icon: <TrendingUp size={20} className="text-emerald-400" /> },
-            { label: "Recent Push Events", value: `${stats.commitsCount}`, icon: <GitCommit size={20} className="text-purple-400" /> },
+            { label: "Public Repositories", value: `${shared.repos}`, icon: <Code2 size={20} className="text-cyan-400" /> },
+            { label: "Total Stars Earned", value: `${shared.stars}★`, icon: <Star size={20} className="text-yellow-400" /> },
+            { label: "GitHub Followers", value: `${shared.followers}`, icon: <TrendingUp size={20} className="text-emerald-400" /> },
+            { label: "Recent Push Events", value: `${commitsCount}`, icon: <GitCommit size={20} className="text-purple-400" /> },
           ].map((s, idx) => (
-            <div key={idx} className="bg-slate-900/60 border border-slate-800 rounded-lg p-5 flex items-center gap-4 relative overflow-hidden font-mono">
+            <div key={idx} className="bg-slate-900/60 shadow-sm border border-slate-800 rounded-lg p-5 flex items-center gap-4 relative overflow-hidden font-mono">
               <CornerBrackets />
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-md">
+              <div className="p-3 bg-slate-950 border border-slate-600 rounded-md">
                 {s.icon}
               </div>
               <div>
@@ -192,7 +176,7 @@ export default function GitHubActivity() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
           {/* Top Languages Breakdown */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 relative font-mono flex flex-col">
+          <div className="bg-slate-900/60 shadow-sm border border-slate-800 rounded-xl p-6 relative font-mono flex flex-col">
             <CornerBrackets />
             <div className="flex items-center justify-between mb-6 border-b border-slate-800 pb-3">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -210,6 +194,12 @@ export default function GitHubActivity() {
                   </div>
                 ))}
               </div>
+            ) : (
+              languages.length === 0 ? (
+              <p className="flex-1 text-xs text-slate-400 leading-relaxed">
+                Language data is unavailable right now (GitHub API limit or offline). See all repositories on{" "}
+                <a href="https://github.com/iamaanahmad?tab=repositories" target="_blank" rel="noreferrer" className="underline text-cyan-300">GitHub</a>.
+              </p>
             ) : (
               <div className="space-y-4 flex-1">
                 {languages.map((lang) => (
@@ -230,19 +220,18 @@ export default function GitHubActivity() {
                   </div>
                 ))}
               </div>
-            )}
+            ))}
           </div>
 
           {/* Live Recent Commit Activity Feed */}
-          <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-xl p-6 relative font-mono">
+          <div className="lg:col-span-2 bg-slate-900/60 shadow-sm border border-slate-800 rounded-xl p-6 relative font-mono">
             <CornerBrackets />
             <div className="flex items-center justify-between mb-6 border-b border-slate-800 pb-3">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <GitCommit size={18} className="text-emerald-400" /> Live Event Stream
+                <GitCommit size={18} className="text-emerald-400" /> Recent Activity
               </h3>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] border border-emerald-500/30">
-                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                Live Sync
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" aria-hidden="true" />\r\n                {events.length > 0 ? "Live Sync" : "Not synced"}
               </span>
             </div>
 
@@ -255,6 +244,12 @@ export default function GitHubActivity() {
                   </div>
                 ))}
               </div>
+            ) : (
+              events.length === 0 ? (
+              <p className="text-xs text-slate-400 leading-relaxed">
+                No recent public events could be loaded (GitHub API limit or offline). Try again later, or open the{" "}
+                <a href="https://github.com/iamaanahmad" target="_blank" rel="noreferrer" className="underline text-cyan-300">GitHub profile</a>.
+              </p>
             ) : (
               <div className="space-y-3.5">
                 {events.map((ev, i) => (
@@ -279,17 +274,17 @@ export default function GitHubActivity() {
                   </motion.div>
                 ))}
               </div>
-            )}
+            ))}
           </div>
         </div>
 
         {/* Contribution Graph Heatmap Showcase */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 sm:p-8 relative font-mono text-center overflow-hidden">
+        <div className="bg-slate-900/60 shadow-sm border border-slate-800 rounded-xl p-6 sm:p-8 relative font-mono text-center overflow-hidden">
           <CornerBrackets />
           <div className="flex flex-col sm:flex-row items-center justify-between mb-6 border-b border-slate-800 pb-4 gap-4">
             <div className="text-left">
               <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Calendar size={20} className="text-cyan-400" /> GitHub Contribution Matrix
+                <Calendar size={20} className="text-cyan-400" /> Contribution Calendar
               </h3>
               <p className="text-slate-400 text-xs mt-1">Continuous shipping & open-source commitments</p>
             </div>
@@ -297,7 +292,7 @@ export default function GitHubActivity() {
               href="https://github.com/iamaanahmad"
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 rounded bg-cyan-500 text-black font-bold text-xs hover:bg-cyan-400 transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="px-4 py-2 rounded bg-cyan-500 text-black font-bold text-xs hover:bg-[#22d3ee] transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               View GitHub Profile <ExternalLink size={13} />
             </a>

@@ -4,27 +4,31 @@ export interface GithubStats {
   stars: number;
 }
 
-export async function getGithubStats(username: string): Promise<GithubStats | null> {
+export const GITHUB_USER = "iamaanahmad";
+
+/** Last known values, shown until (or if) the live fetch succeeds. Update when they drift. */
+export const GITHUB_FALLBACK: GithubStats = { repos: 126, followers: 37, stars: 428 };
+
+/** Single source for the numbers shown in About and GitHub Stats. Returns null if the API is unavailable. */
+export async function getGithubStats(username: string = GITHUB_USER): Promise<GithubStats | null> {
   try {
     const userRes = await fetch(`https://api.github.com/users/${username}`);
-    if (!userRes.ok) throw new Error("Failed to fetch user");
-    const userData = await userRes.json();
+    if (!userRes.ok) return null;
+    const user = await userRes.json();
+    const repoCount: number = user.public_repos ?? GITHUB_FALLBACK.repos;
 
-    const reposRes = await fetch(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`);
-    const reposData = await reposRes.json();
+    let stars = 0;
+    const pages = Math.max(1, Math.ceil(repoCount / 100));
+    for (let page = 1; page <= pages; page++) {
+      const res = await fetch(`https://api.github.com/users/${username}/repos?per_page=100&page=${page}`);
+      if (!res.ok) return null;
+      const repos = await res.json();
+      if (!Array.isArray(repos)) return null;
+      stars += repos.reduce((sum: number, r: { stargazers_count?: number }) => sum + (r.stargazers_count || 0), 0);
+    }
 
-    const totalStars = Array.isArray(reposData)
-      ? reposData.reduce((acc: number, repo: { stargazers_count?: number }) => acc + (repo.stargazers_count || 0), 0)
-      : 0;
-
-    return {
-      repos: userData.public_repos ?? 74,
-      followers: userData.followers ?? 23,
-      stars: totalStars,
-    };
-  } catch (error) {
-    console.error("GitHub API Error:", error);
+    return { repos: repoCount, followers: user.followers ?? GITHUB_FALLBACK.followers, stars };
+  } catch {
     return null;
   }
 }
-

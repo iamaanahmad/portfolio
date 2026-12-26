@@ -4,7 +4,7 @@
 
 :root {
   /* Light Mode */
-  --background: #ffffff;
+  --background: #f8fafc;
   --foreground: #0f172a;
   --primary: #7c3aed;
   --secondary: #10b981;
@@ -222,6 +222,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 2px !important;
 }
 
+/* Cursor spotlight on cards */
+.spotlight-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(6, 182, 212, 0.14), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--motion-base, 300ms) ease;
+  pointer-events: none;
+}
+
+.spotlight-card:hover::after {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .spotlight-card::after {
+    display: none;
+  }
+}
+
 /* Motion tokens */
 :root {
   --motion-fast: 150ms;
@@ -274,4 +296,88 @@ section[id] {
     animation: none !important;
     flex-wrap: wrap;
   }
+}
+
+/* ============================================================
+   Light theme
+   The page was authored against a dark palette. Rather than rewrite every
+   utility class, the slate scale, white and the accent text shades are
+   remapped here. Wrap any subtree in .dark-surface to restore the original
+   (dark) values, e.g. the terminal and the boot screen.
+   ============================================================ */
+@theme {
+  --color-paper: #f8fafc;
+  --color-paper-2: #eef2f7;
+
+  --color-white: #0f172a;
+
+  --color-slate-50: #020617;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #475569;
+  --color-slate-600: #8a98ab;
+  --color-slate-700: #b4c0d0;
+  --color-slate-800: #d9e1ea;
+  --color-slate-900: #ffffff;
+  --color-slate-950: #f8fafc;
+
+  --color-cyan-300: #155e75;
+  --color-cyan-400: #155e75;
+  --color-cyan-600: #0e7490;
+  --color-emerald-300: #065f46;
+  --color-emerald-400: #047857;
+  --color-emerald-500: #059669;
+  --color-yellow-300: #854d0e;
+  --color-yellow-400: #854d0e;
+  --color-purple-300: #7e22ce;
+  --color-purple-400: #7e22ce;
+  --color-pink-300: #be185d;
+  --color-blue-300: #1d4ed8;
+}
+
+.dark-surface {
+  --color-white: #ffffff;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-cyan-300: #67e8f9;
+  --color-cyan-400: #22d3ee;
+  --color-cyan-500: #06b6d4;
+  --color-cyan-600: #0891b2;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-yellow-300: #fde047;
+  --color-yellow-400: #facc15;
+  --color-purple-300: #d8b4fe;
+  --color-purple-400: #c084fc;
+  --color-pink-300: #f9a8d4;
+  --color-blue-300: #93c5fd;
+}
+/* Card elevation so light cards separate from the page */
+.glow-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 10px 24px -14px rgba(15, 23, 42, 0.18);
+}
+
+.dark-surface .glow-card,
+.dark-surface.glow-card {
+  box-shadow: none;
+}
+/* Hero: technical blueprint grid on the page background */
+.hero-grid {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
